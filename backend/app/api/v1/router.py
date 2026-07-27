@@ -10,11 +10,12 @@ today" â€” main.py just mounts this one router once.
 
 from fastapi import APIRouter
 
-from app.api.v1.endpoints import auth, organization, templates, workflows
+from app.api.v1.endpoints import auth, executions, organization, templates, workflows
 
 api_router = APIRouter()
 api_router.include_router(auth.router)
 api_router.include_router(organization.router)
 api_router.include_router(templates.router)
 api_router.include_router(workflows.router)
+api_router.include_router(executions.router)
 

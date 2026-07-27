@@ -1,4 +1,4 @@
-"""
+﻿"""
 WorkflowExecution and ExecutionLog models.
 
 Design decision: separate "execution" (one row per workflow run) from
@@ -6,9 +6,9 @@ Design decision: separate "execution" (one row per workflow run) from
 wide table.
 
 Why: the dashboard's "recent executions" table needs one row per run with
-aggregate status/duration — that's a cheap, small, frequently-polled query.
+aggregate status/duration â€” that's a cheap, small, frequently-polled query.
 The builder's execution console needs the full step-by-step trace for one
-specific run — that's a rarer, heavier query. Splitting them means the hot
+specific run â€” that's a rarer, heavier query. Splitting them means the hot
 path (list view) never scans log-line-level data it doesn't need.
 
 This is also the concrete implementation of the "full audit trail for
@@ -19,7 +19,7 @@ not just that "the workflow succeeded."
 
 Trade-off: two tables means every execution write is at minimum a 1+N insert
 (1 execution row, N log rows). We accept this because compliance/debuggability
-is a stated product requirement, not a nice-to-have — this is exactly the
+is a stated product requirement, not a nice-to-have â€” this is exactly the
 kind of feature that's expensive to retrofit if the schema didn't support it
 from day one.
 """
@@ -28,7 +28,7 @@ import enum
 import uuid
 from datetime import datetime
 
-from sqlalchemy import Enum as SAEnum, Float, ForeignKey, Integer, String, Text
+from sqlalchemy import DateTime, Enum as SAEnum, Float, ForeignKey, Integer, String, Text
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -65,13 +65,19 @@ class WorkflowExecution(Base, UUIDMixin, TimestampMixin):
         SAEnum(ExecutionStatus), default=ExecutionStatus.PENDING, nullable=False, index=True
     )
 
-    started_at: Mapped[datetime | None] = mapped_column(nullable=True)
-    completed_at: Mapped[datetime | None] = mapped_column(nullable=True)
+    # Explicit DateTime(timezone=True) matters here: without it, SQLAlchemy/asyncpg
+    # creates a naive TIMESTAMP column, but the execution engine writes
+    # datetime.now(timezone.utc) â€” an aware datetime. Mixing naive columns with
+    # aware Python values raises a DataError at write time, not at migration time,
+    # which is why this only surfaces once something actually writes to these
+    # columns rather than at schema-review time.
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     duration_ms: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
     error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
 
-    # Celery task id — lets the API poll/cancel the underlying async task without
+    # Celery task id â€” lets the API poll/cancel the underlying async task without
     # coupling the DB row to Celery internals beyond this one string reference.
     task_id: Mapped[str | None] = mapped_column(String(255), nullable=True, index=True)
 
@@ -102,3 +108,4 @@ class ExecutionLog(Base, UUIDMixin, TimestampMixin):
     ai_cost_usd: Mapped[float | None] = mapped_column(Float, nullable=True)
 
     execution: Mapped["WorkflowExecution"] = relationship(back_populates="logs")
+

@@ -1,13 +1,13 @@
-"""
+﻿"""
 Application exception hierarchy.
 
 Design decision: services raise these domain exceptions, never HTTPException
-directly. HTTPException is a FastAPI/Starlette concept — importing it into
+directly. HTTPException is a FastAPI/Starlette concept â€” importing it into
 the service layer would couple business logic to the web framework, making
 services impossible to reuse from a Celery task or a CLI script (both real
 future needs: Celery executes workflows, and a management CLI is a common
-ops requirement). A single exception handler in main.py translates these
-into the correct HTTP status once, at the boundary.
+ops requirement). A single exception handler in main.py (Phase 3, below)
+translates these into the correct HTTP status once, at the boundary.
 
 This is the same reasoning as the Repository Pattern: keep framework
 concerns at the edges, keep the middle framework-agnostic.
@@ -36,3 +36,13 @@ class ConflictError(AppError):
 
 class ValidationError(AppError):
     """Domain-level validation failure not caught by Pydantic. Maps to HTTP 422."""
+
+
+class ConfigurationError(AppError):
+    """
+    A node requires external configuration (AI provider key, webhook URL,
+    SMTP credentials) that isn't set. Raised instead of silently succeeding
+    or fabricating a result â€” an unconfigured integration is a real failure
+    state a workflow author needs to see and fix, not a false positive.
+    """
+

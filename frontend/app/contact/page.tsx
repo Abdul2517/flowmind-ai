@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import { useState } from 'react';
 import Link from 'next/link';
@@ -19,7 +19,7 @@ export default function ContactPage() {
     setStatus(null);
     try {
       await api.post('/contact', form);
-      setStatus({ type: 'success', text: "Thanks — we've received your message and will be in touch shortly." });
+      setStatus({ type: 'success', text: "Thanks â€” we've received your message and will be in touch shortly." });
       setForm({ name: '', email: '', company: '', subject: '', message: '', website: '' });
     } catch (err) {
       setStatus({ type: 'error', text: err instanceof ApiError ? err.message : 'Something went wrong.' });
@@ -33,7 +33,7 @@ export default function ContactPage() {
       <div className="w-full max-w-[480px] glass-card p-9">
         <Link href="/" className="flex items-center justify-center gap-2 font-bold text-base mb-6">
           <span className="w-[22px] h-[22px] rounded-md bg-brand-gradient" />
-          FlowMind AI
+          AI Automation
         </Link>
         <h2 className="text-xl font-bold text-center mb-1.5">Get in touch</h2>
         <p className="text-center text-sm text-text-2 mb-6">Tell us about your workflow and we&apos;ll get back to you.</p>
@@ -65,16 +65,17 @@ export default function ContactPage() {
             <label className="field-label">Message</label>
             <textarea required rows={4} className="field-input resize-y" value={form.message} onChange={update('message')} />
           </div>
-          {/* Honeypot — hidden from real visitors, catches bots that fill every field blindly */}
+          {/* Honeypot â€” hidden from real visitors, catches bots that fill every field blindly */}
           <div className="absolute -left-[9999px] opacity-0" aria-hidden="true">
             <label>Website</label>
             <input tabIndex={-1} autoComplete="off" value={form.website} onChange={update('website')} />
           </div>
           <button type="submit" disabled={loading} className="btn-primary w-full justify-center mt-1.5 disabled:opacity-60">
-            {loading ? 'Sending…' : 'Send message'}
+            {loading ? 'Sendingâ€¦' : 'Send message'}
           </button>
         </form>
       </div>
     </div>
   );
 }
+

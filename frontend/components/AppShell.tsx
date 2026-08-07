@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -6,11 +6,11 @@ import { useEffect } from 'react';
 import { useAuth } from '@/lib/auth-context';
 
 const NAV_ITEMS = [
-  { href: '/dashboard', label: 'Dashboard', icon: '▦' },
-  { href: '/templates', label: 'Templates', icon: '▤' },
-  { href: '/workflows', label: 'Workflows', icon: '⌘' },
-  { href: '/team', label: 'Team', icon: '👥' },
-  { href: '/inquiries', label: 'Inquiries', icon: '✉' },
+  { href: '/dashboard', label: 'Dashboard', icon: 'â–¦' },
+  { href: '/templates', label: 'Templates', icon: 'â–¤' },
+  { href: '/workflows', label: 'Workflows', icon: 'âŒ˜' },
+  { href: '/team', label: 'Team', icon: 'ðŸ‘¥' },
+  { href: '/inquiries', label: 'Inquiries', icon: 'âœ‰' },
 ];
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
@@ -18,7 +18,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
 
   // Client-side route guard: redirect unauthenticated visitors to /login.
-  // This is intentionally simple (no middleware/server-side session check) —
+  // This is intentionally simple (no middleware/server-side session check) â€”
   // honest about what it is: a UX convenience, not a security boundary. The
   // real security boundary is the backend's JWT validation on every API call;
   // a determined visitor bypassing this redirect still can't call any
@@ -33,7 +33,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   if (loading || !user) {
     return (
       <div className="min-h-screen flex items-center justify-center text-text-2 text-sm">
-        Loading…
+        Loadingâ€¦
       </div>
     );
   }
@@ -43,7 +43,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       <aside className="bg-[#0B0D14] border-r border-border p-5 flex flex-col">
         <div className="flex items-center gap-2 font-bold text-base mb-7 px-1.5">
           <span className="w-[22px] h-[22px] rounded-md bg-brand-gradient" />
-          FlowMind AI
+          AI Automation
         </div>
         <nav className="flex flex-col gap-0.5">
           {NAV_ITEMS.map((item) => (
@@ -71,3 +71,4 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     </div>
   );
 }
+

@@ -1,11 +1,11 @@
-"""
+﻿"""
 Application configuration.
 
 Design decision: we use pydantic-settings instead of raw os.environ calls or a
 plain .env parser. This gives us three things a hand-rolled config module does not:
     1. Type coercion + validation at process startup (fail fast, not at 2am in prod).
     2. A single source of truth that is import-able and mockable in tests.
-    3. Free documentation — every setting is declared once with its type and default.
+    3. Free documentation â€” every setting is declared once with its type and default.
 
 Common mistake this avoids: scattering os.getenv("SOME_KEY") calls across the
 codebase. That pattern means a missing env var blows up deep inside a request
@@ -29,7 +29,7 @@ class Settings(BaseSettings):
     )
 
     # --- Application ---
-    PROJECT_NAME: str = "FlowMind AI"
+    PROJECT_NAME: str = "AI Automation"
     API_V1_PREFIX: str = "/api/v1"
     ENVIRONMENT: Literal["development", "staging", "production"] = "development"
     DEBUG: bool = False
@@ -43,7 +43,7 @@ class Settings(BaseSettings):
     # --- CORS ---
     # Stored as a raw string, not List[AnyHttpUrl]. Reason: pydantic-settings treats any
     # list/complex-typed field as JSON and tries to json.loads() the raw env value BEFORE
-    # any field_validator runs — so a plain comma-separated string like
+    # any field_validator runs â€” so a plain comma-separated string like
     # "http://localhost:3000,http://localhost:5173" crashes at the settings-source level,
     # never even reaching a validator that could reformat it. Keeping this as a plain str
     # and exposing a computed property sidesteps that entirely and is the pattern
@@ -101,6 +101,15 @@ class Settings(BaseSettings):
     UPLOAD_MAX_SIZE_MB: int = 25
     UPLOAD_DIR: str = "/data/uploads"
 
+    # --- Email (Contact System) ---
+    SMTP_HOST: str = ""
+    SMTP_PORT: int = 587
+    SMTP_USERNAME: str = ""
+    SMTP_PASSWORD: str = ""
+    SMTP_FROM_EMAIL: str = "noreply@flowmind.ai"
+    SMTP_USE_TLS: bool = True
+    CONTACT_NOTIFICATION_EMAIL: str = ""
+
 
 @lru_cache
 def get_settings() -> Settings:
@@ -113,3 +122,4 @@ def get_settings() -> Settings:
     app.dependency_overrides[get_settings].
     """
     return Settings()
+

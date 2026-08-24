@@ -50,7 +50,7 @@ class ContactService:
         if not self.notification_email:
             return False
         body = (
-            f"New contact form submission on FlowMind AI\n\n"
+            f"New contact form submission on AI Automation\n\n"
             f"From: {inquiry.name} <{inquiry.email}>\n"
             f"Company: {inquiry.company or '-'}\n"
             f"Subject: {inquiry.subject}\n\n"
@@ -61,12 +61,12 @@ class ContactService:
     def _confirm_to_visitor(self, inquiry: ContactInquiry) -> bool:
         body = (
             f"Hi {inquiry.name},\n\n"
-            f"Thanks for reaching out to FlowMind AI. We've received your message "
+            f"Thanks for reaching out to AI Automation. We've received your message "
             f"and will get back to you shortly.\n\n"
             f"Your message:\n{inquiry.message}\n\n"
-            f"â€” The FlowMind AI team"
+            f"â€” The AI Automation team"
         )
-        return self.email_service.send(inquiry.email, "We received your message â€” FlowMind AI", body)
+        return self.email_service.send(inquiry.email, "We received your message â€” AI Automation", body)
 
     async def list_inquiries(self) -> list[ContactInquiry]:
         return await self.repo.list_all()

@@ -52,7 +52,7 @@ export default function DashboardPage() {
       <h1 className="text-lg font-bold mb-6">Dashboard</h1>
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-7">
-        <MetricCard label="Active workflows" value={workflows.length} />
+        <MetricCard label="Workflows" value={workflows.length} />
         <MetricCard label="Total executions" value={execTotal ?? '—'} />
         <MetricCard label="Success rate" value={execSuccessPct} />
         <MetricCard label="Team members" value={memberCount ?? '—'} />

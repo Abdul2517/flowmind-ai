@@ -12,17 +12,17 @@ import uuid
 from fastapi import APIRouter, Depends, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import require_role
+from app.api.deps import require_platform_admin
 from app.core.config import get_settings
 from app.core.database import get_db
 from app.models.contact import ContactInquiry
-from app.models.user import User, UserRole
+from app.models.user import User
 from app.repositories.contact import ContactInquiryRepository
 from app.schemas.contact import ContactCreate, ContactResponse, ContactStatusUpdate
 from app.services.contact_service import ContactService
 from app.services.email_service import EmailService
 
-from app.main import limiter
+from app.core.rate_limit import get_client_ip, limiter
 
 router = APIRouter(prefix="/contact", tags=["contact"])
 
@@ -40,7 +40,7 @@ async def submit_contact_form(
     db: AsyncSession = Depends(get_db),
     service: ContactService = Depends(get_contact_service),
 ) -> ContactInquiry:
-    inquiry = await service.submit(data, ip_address=request.client.host if request.client else None,
+    inquiry = await service.submit(data, ip_address=get_client_ip(request),
                                     user_agent=request.headers.get("user-agent"))
     await db.commit()
     return inquiry
@@ -48,7 +48,7 @@ async def submit_contact_form(
 
 @router.get("", response_model=list[ContactResponse])
 async def list_inquiries(
-    _current_user: User = Depends(require_role(UserRole.ADMIN)),
+    _current_user: User = Depends(require_platform_admin),
     service: ContactService = Depends(get_contact_service),
 ) -> list[ContactInquiry]:
     return await service.list_inquiries()
@@ -59,7 +59,7 @@ async def update_inquiry_status(
     inquiry_id: uuid.UUID,
     data: ContactStatusUpdate,
     db: AsyncSession = Depends(get_db),
-    _current_user: User = Depends(require_role(UserRole.ADMIN)),
+    _current_user: User = Depends(require_platform_admin),
     service: ContactService = Depends(get_contact_service),
 ) -> ContactInquiry:
     inquiry = await service.update_status(inquiry_id, data)

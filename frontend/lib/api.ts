@@ -1,9 +1,9 @@
-﻿/**
+/**
  * API client for the AI Automation backend.
  *
  * Design decision: every page/component calls functions from this module,
  * never `fetch` directly. This mirrors the backend's own "routes never touch
- * repositories directly" rule â€” one place owns the HTTP details (base URL,
+ * repositories directly" rule — one place owns the HTTP details (base URL,
  * auth header injection, error shape), so a change to how errors are
  * formatted or how the token is stored happens in one file, not scattered
  * across every page that happens to call the API.
@@ -20,7 +20,7 @@ export class ApiError extends Error {
 }
 
 function getToken(): string | null {
-  if (typeof window === 'undefined') return null; // SSR/build-time guard â€” no localStorage on the server
+  if (typeof window === 'undefined') return null; // SSR/build-time guard — no localStorage on the server
   return localStorage.getItem('fm_token');
 }
 
@@ -54,7 +54,15 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   try {
     data = await res.json();
   } catch {
-    // No body (e.g. 204 No Content) â€” not an error.
+    // No body (e.g. 204 No Content) — not an error.
+  }
+
+  // Access tokens expire. Send the user back to the login page instead of leaving
+  // them on a page where every request fails.
+  if (res.status === 401 && token && !path.startsWith('/auth/login')) {
+    setToken(null);
+    setStoredUser(null);
+    window.location.href = '/login';
   }
 
   if (!res.ok) {

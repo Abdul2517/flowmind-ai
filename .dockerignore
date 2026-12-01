@@ -1,0 +1,10 @@
+# Copy only what the backend needs. This keeps .env files out of the image.
+*
+!backend/app/**
+!backend/scripts/**
+!backend/requirements.txt
+!database/**
+**/__pycache__
+**/*.pyc
+**/.env
+**/.env.*

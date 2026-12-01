@@ -11,6 +11,7 @@ today" â€” main.py just mounts this one router once.
 from fastapi import APIRouter
 
 from app.api.v1.endpoints import auth, contact, executions, organization, templates, workflows
+from app.core.config import get_settings
 
 api_router = APIRouter()
 api_router.include_router(auth.router)
@@ -18,5 +19,6 @@ api_router.include_router(organization.router)
 api_router.include_router(templates.router)
 api_router.include_router(workflows.router)
 api_router.include_router(executions.router)
-api_router.include_router(contact.router)
+if get_settings().ENABLE_CONTACT_FORM:
+    api_router.include_router(contact.router)
 

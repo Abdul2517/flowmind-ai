@@ -32,6 +32,14 @@ class WorkflowService:
         self.template_repo = template_repo
 
     async def create_workflow(self, data: WorkflowCreate, current_user: User) -> Workflow:
+        # Check the template first. Inserting an unknown template_id would fail as a
+        # database error instead of a clear "not found" response.
+        template = None
+        if data.template_id is not None:
+            template = await self.template_repo.get_by_id(data.template_id)
+            if template is None or not template.is_active:
+                raise NotFoundError(f"Template '{data.template_id}' not found.")
+
         workflow = Workflow(
             organization_id=current_user.organization_id,
             created_by_id=current_user.id,
@@ -41,10 +49,7 @@ class WorkflowService:
         )
         await self.workflow_repo.create(workflow)
 
-        if data.template_id is not None:
-            template = await self.template_repo.get_by_id(data.template_id)
-            if template is None:
-                raise NotFoundError(f"Template '{data.template_id}' not found.")
+        if template is not None:
             for node_def in template.default_nodes:
                 node = WorkflowNode(
                     workflow_id=workflow.id,

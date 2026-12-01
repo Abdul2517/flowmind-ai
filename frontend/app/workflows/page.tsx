@@ -1,26 +1,56 @@
 'use client';
 
-import { useEffect, useState, useCallback } from 'react';
+import { FormEvent, useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 import AppShell from '@/components/AppShell';
 import Modal from '@/components/Modal';
 import StatusPill from '@/components/StatusPill';
 import { api, ApiError } from '@/lib/api';
-import { WorkflowListItem, Execution } from '@/lib/types';
+import { Execution, ExecutionDetail, Workflow, WorkflowListItem } from '@/lib/types';
 import { useToast } from '@/components/Toast';
+
+const POLL_MS = 1500;
+const MAX_POLLS = 60;
+
+const SAMPLE: Record<string, string> = {
+  company: 'Example Dental Group (made up)',
+  message: 'We run three clinics and want an assistant that answers booking questions on our website. We hope to start next month. Can you help?',
+  ideal_customer: 'Healthcare businesses with several locations that need help with customer enquiries.',
+};
+
+const STEP_NAMES: Record<string, string> = {
+  trigger_manual: 'Lead submitted',
+  ai_prompt: 'AI review',
+  condition: 'Rule check',
+  database_write: 'Save record',
+};
+
+// Postgres JSONB doesn't keep key order, so set the display order here.
+const RESULT_ORDER = ['score', 'summary', 'reason', 'next_step', 'reply_draft'];
+const orderOf = (key: string) => { const i = RESULT_ORDER.indexOf(key); return i === -1 ? RESULT_ORDER.length : i; };
+
+const isFinished = (e: Execution) => e.status !== 'pending' && e.status !== 'running';
+const toLabel = (key: string) => { const text = key.replace(/_/g, ' '); return text.charAt(0).toUpperCase() + text.slice(1); };
+const toMessage = (err: unknown, fallback: string) => (err instanceof ApiError ? err.message : fallback);
+
+function getInputKeys(workflow: Workflow): string[] {
+  const keys = workflow.nodes.flatMap((n) => (Array.isArray(n.config.input_keys) ? n.config.input_keys : []));
+  return Array.from(new Set(keys.filter((k): k is string => typeof k === 'string')));
+}
 
 export default function WorkflowsPage() {
   const { toast } = useToast();
   const [workflows, setWorkflows] = useState<WorkflowListItem[]>([]);
   const [loaded, setLoaded] = useState(false);
-  const [runningIds, setRunningIds] = useState<Set<string>>(new Set());
-  const [logsModal, setLogsModal] = useState<{ workflowId: string; name: string } | null>(null);
+  const [openingId, setOpeningId] = useState<string | null>(null);
+  const [runTarget, setRunTarget] = useState<Workflow | null>(null);
+  const [historyTarget, setHistoryTarget] = useState<WorkflowListItem | null>(null);
 
   const load = useCallback(async () => {
     try {
-      const wf = await api.get<WorkflowListItem[]>('/workflows');
-      setWorkflows(wf);
+      setWorkflows(await api.get<WorkflowListItem[]>('/workflows'));
     } catch (err) {
-      toast(err instanceof ApiError ? err.message : 'Failed to load workflows', 'error');
+      toast(toMessage(err, 'Could not load workflows.'), 'error');
     } finally {
       setLoaded(true);
     }
@@ -28,37 +58,14 @@ export default function WorkflowsPage() {
 
   useEffect(() => { load(); }, [load]);
 
-  async function trigger(workflowId: string) {
-    setRunningIds((s) => new Set(s).add(workflowId));
+  async function openRun(id: string) {
+    setOpeningId(id);
     try {
-      const exec = await api.post<Execution>(`/workflows/${workflowId}/executions`, { trigger_payload: {} });
-      toast('Execution started — polling for result…');
-      pollExecution(workflowId, exec.id);
+      setRunTarget(await api.get<Workflow>(`/workflows/${id}`));
     } catch (err) {
-      toast(err instanceof ApiError ? err.message : 'Failed to trigger execution', 'error');
-      setRunningIds((s) => { const n = new Set(s); n.delete(workflowId); return n; });
-    }
-  }
-
-  async function pollExecution(workflowId: string, executionId: string, attempt = 0) {
-    if (attempt > 15) {
-      toast('Still running — check Logs manually', 'error');
-      setRunningIds((s) => { const n = new Set(s); n.delete(workflowId); return n; });
-      return;
-    }
-    try {
-      const result = await api.get<Execution>(`/workflows/${workflowId}/executions/${executionId}`);
-      if (result.status === 'pending' || result.status === 'running') {
-        setTimeout(() => pollExecution(workflowId, executionId, attempt + 1), 1500);
-        return;
-      }
-      if (result.status === 'success') toast('Execution completed successfully ✓');
-      else toast(`Execution failed: ${result.error_message || 'unknown error'}`, 'error');
-      setRunningIds((s) => { const n = new Set(s); n.delete(workflowId); return n; });
-      load();
-    } catch (err) {
-      toast(err instanceof ApiError ? err.message : 'Failed to poll execution', 'error');
-      setRunningIds((s) => { const n = new Set(s); n.delete(workflowId); return n; });
+      toast(toMessage(err, 'Could not open the workflow.'), 'error');
+    } finally {
+      setOpeningId(null);
     }
   }
 
@@ -66,85 +73,222 @@ export default function WorkflowsPage() {
     <AppShell>
       <h1 className="text-lg font-bold mb-6">Workflows</h1>
       {!loaded ? (
-        <div className="text-sm text-text-2 py-10 text-center">Loading…</div>
+        <p className="text-sm text-text-2 py-10 text-center">Loading…</p>
       ) : workflows.length === 0 ? (
-        <div className="text-sm text-text-2 py-10 text-center glass-card">No workflows yet.</div>
+        <p className="text-sm text-text-2 py-10 text-center glass-card">
+          No workflows yet. <Link href="/templates" className="text-brand-blue font-semibold">Choose a template</Link> to start.
+        </p>
       ) : (
-        <div className="glass-card overflow-hidden">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="text-left text-[11px] uppercase text-text-3 border-b border-border">
-                <th className="px-4 py-3 font-semibold">Name</th>
-                <th className="px-4 py-3 font-semibold">Status</th>
-                <th className="px-4 py-3 font-semibold">Created</th>
-                <th className="px-4 py-3 font-semibold"></th>
-              </tr>
-            </thead>
-            <tbody>
-              {workflows.map((w) => (
-                <tr key={w.id} className="border-b border-border last:border-0">
-                  <td className="px-4 py-3 text-text-1 font-medium">{w.name}</td>
-                  <td className="px-4 py-3"><StatusPill status={w.status} /></td>
-                  <td className="px-4 py-3 text-text-2">{new Date(w.created_at).toLocaleDateString()}</td>
-                  <td className="px-4 py-3">
-                    <button
-                      onClick={() => trigger(w.id)}
-                      disabled={runningIds.has(w.id)}
-                      className="text-[11.5px] font-bold text-brand-blue disabled:opacity-50 mr-4"
-                    >
-                      {runningIds.has(w.id) ? 'Running…' : '▶ Run'}
-                    </button>
-                    <button onClick={() => setLogsModal({ workflowId: w.id, name: w.name })} className="text-[11.5px] font-bold text-brand-blue">
-                      Logs
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <ul className="glass-card divide-y divide-border">
+          {workflows.map((w) => (
+            <li key={w.id} className="p-4 flex flex-wrap items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-sm font-medium break-words">{w.name}</p>
+                <p className="text-xs text-text-2 mt-1">Created {new Date(w.created_at).toLocaleDateString()}</p>
+              </div>
+              <div className="flex gap-2">
+                <button type="button" onClick={() => openRun(w.id)} disabled={openingId === w.id} className="btn-primary disabled:opacity-60">
+                  {openingId === w.id ? 'Opening…' : 'Run'}
+                </button>
+                <button type="button" onClick={() => setHistoryTarget(w)} className="btn-ghost">History</button>
+              </div>
+            </li>
+          ))}
+        </ul>
       )}
-
-      {logsModal && <ExecutionLogsModal workflowId={logsModal.workflowId} name={logsModal.name} onClose={() => setLogsModal(null)} />}
+      {runTarget && <RunModal workflow={runTarget} onClose={() => setRunTarget(null)} />}
+      {historyTarget && <HistoryModal workflow={historyTarget} onClose={() => setHistoryTarget(null)} />}
     </AppShell>
   );
 }
 
-function ExecutionLogsModal({ workflowId, name, onClose }: { workflowId: string; name: string; onClose: () => void }) {
-  const { toast } = useToast();
-  const [execs, setExecs] = useState<Execution[] | null>(null);
+function RunModal({ workflow, onClose }: { workflow: Workflow; onClose: () => void }) {
+  const keys = getInputKeys(workflow);
+  const [values, setValues] = useState<Record<string, string>>({});
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState('');
+  const [runId, setRunId] = useState<string | null>(null);
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setError('');
+    setSubmitting(true);
+    try {
+      const run = await api.post<Execution>(`/workflows/${workflow.id}/executions`, { trigger_payload: values });
+      setRunId(run.id);
+    } catch (err) {
+      setError(toMessage(err, 'Could not start the workflow. Check your connection and try again.'));
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <Modal title={workflow.name} onClose={onClose}>
+      {runId ? (
+        <>
+          <RunResult workflowId={workflow.id} runId={runId} />
+          <div className="flex gap-2 mt-5">
+            <button type="button" onClick={() => setRunId(null)} className="btn-ghost">Run again</button>
+            <button type="button" onClick={onClose} className="btn-primary">Done</button>
+          </div>
+        </>
+      ) : (
+        <form onSubmit={submit}>
+          {keys.length > 0 && <p className="text-xs text-text-2 mb-4">Use made-up details. Don&apos;t enter real customer data.</p>}
+          {keys.map((key) => (
+            <div key={key} className="mb-3.5">
+              <label htmlFor={`input-${key}`} className="field-label">{toLabel(key)}</label>
+              <textarea
+                id={`input-${key}`}
+                required
+                maxLength={4000}
+                rows={key === 'company' ? 1 : 3}
+                className="field-input"
+                value={values[key] || ''}
+                onChange={(e) => setValues((v) => ({ ...v, [key]: e.target.value }))}
+              />
+            </div>
+          ))}
+          {error && <p role="alert" className="text-sm text-danger mb-3">{error}</p>}
+          <div className="flex flex-wrap gap-2">
+            <button type="submit" disabled={submitting} className="btn-primary disabled:opacity-60">
+              {submitting ? 'Running…' : 'Run workflow'}
+            </button>
+            {keys.some((k) => SAMPLE[k]) && (
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={() => setValues(Object.fromEntries(keys.map((k) => [k, SAMPLE[k] || ''])))}
+                className="btn-ghost"
+              >
+                Use sample lead
+              </button>
+            )}
+            <button type="button" onClick={onClose} className="btn-ghost">Cancel</button>
+          </div>
+        </form>
+      )}
+    </Modal>
+  );
+}
+
+function RunResult({ workflowId, runId }: { workflowId: string; runId: string }) {
+  const [run, setRun] = useState<ExecutionDetail | null>(null);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout>;
+
+    async function poll(attempt: number) {
+      try {
+        const next = await api.get<ExecutionDetail>(`/workflows/${workflowId}/executions/${runId}`);
+        if (stopped) return;
+        setRun(next);
+        if (isFinished(next)) return;
+        if (attempt >= MAX_POLLS) {
+          setError('This run is taking longer than expected. Check History later.');
+          return;
+        }
+        timer = setTimeout(() => poll(attempt + 1), POLL_MS);
+      } catch (err) {
+        if (!stopped) setError(toMessage(err, 'Could not load the result. Check History later.'));
+      }
+    }
+
+    setRun(null);
+    setError('');
+    poll(0);
+    return () => { stopped = true; clearTimeout(timer); };
+  }, [workflowId, runId]);
+
+  if (!run) return <p role="status" className={`text-sm ${error ? 'text-danger' : 'text-text-2'}`}>{error || 'Loading the result…'}</p>;
+
+  const ai = run.logs.find((log) => log.node_type === 'ai_prompt' && log.status === 'success')?.output_data;
+  const saved = run.logs.some((log) => log.node_type === 'database_write' && log.status === 'success');
+
+  return (
+    <div aria-live="polite">
+      <StatusPill status={run.status} />
+      {!isFinished(run) && !error && <p className="text-sm text-text-2 mt-3">Running…</p>}
+      {error && <p className="text-sm text-danger mt-3">{error}</p>}
+      {run.status === 'failed' && <p className="text-sm text-danger mt-3">{run.error_message || 'The run failed.'}</p>}
+
+      {ai && (
+        <dl className="mt-4 space-y-3">
+          {Object.entries(ai).sort(([a], [b]) => orderOf(a) - orderOf(b)).map(([key, value]) => (
+            <div key={key}>
+              <dt className="text-xs text-text-2">{toLabel(key)}</dt>
+              <dd className={key === 'score' ? 'text-3xl font-bold' : 'text-sm leading-relaxed whitespace-pre-wrap break-words'}>
+                {key === 'score' ? `${value}/100` : typeof value === 'string' ? value : JSON.stringify(value)}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      {run.status === 'success' && (
+        <p className="text-sm mt-4">{saved ? 'Saved as a qualified lead.' : run.error_message || 'Finished.'}</p>
+      )}
+
+      {run.logs.length > 0 && (
+        <>
+          <h4 className="text-sm font-bold mt-6 mb-2">Steps</h4>
+          <ol className="divide-y divide-border">
+            {run.logs.map((log) => (
+              <li key={log.id} className="py-2.5 flex items-center justify-between gap-3 text-sm">
+                <span>
+                  {STEP_NAMES[log.node_type] || toLabel(log.node_type)}
+                  {log.duration_ms != null && <span className="text-xs text-text-2"> ({log.duration_ms} ms)</span>}
+                </span>
+                <StatusPill status={log.status} />
+              </li>
+            ))}
+          </ol>
+        </>
+      )}
+    </div>
+  );
+}
+
+function HistoryModal({ workflow, onClose }: { workflow: WorkflowListItem; onClose: () => void }) {
+  const [runs, setRuns] = useState<Execution[] | null>(null);
+  const [error, setError] = useState('');
+  const [selected, setSelected] = useState<string | null>(null);
 
   useEffect(() => {
     api
-      .get<Execution[]>(`/workflows/${workflowId}/executions`)
-      .then(setExecs)
-      .catch((err) => toast(err instanceof ApiError ? err.message : 'Failed to load executions', 'error'));
-  }, [workflowId, toast]);
+      .get<Execution[]>(`/workflows/${workflow.id}/executions`)
+      .then(setRuns)
+      .catch((err) => setError(toMessage(err, 'Could not load the run history.')));
+  }, [workflow.id]);
 
   return (
-    <Modal title={`${name} — Execution history`} onClose={onClose}>
-      {execs === null ? (
-        <div className="text-sm text-text-2 py-6 text-center">Loading…</div>
-      ) : execs.length === 0 ? (
-        <div className="text-sm text-text-2 py-6 text-center">No executions yet.</div>
+    <Modal title={`${workflow.name}: run history`} onClose={onClose}>
+      {selected ? (
+        <RunResult workflowId={workflow.id} runId={selected} />
+      ) : error ? (
+        <p role="alert" className="text-sm text-danger">{error}</p>
+      ) : runs === null ? (
+        <p className="text-sm text-text-2">Loading…</p>
+      ) : runs.length === 0 ? (
+        <p className="text-sm text-text-2">No runs yet.</p>
       ) : (
-        <div className="flex flex-col">
-          {execs.map((e) => (
-            <div key={e.id} className="border-b border-border last:border-0 py-2.5">
-              <div className="flex justify-between text-xs">
-                <span className="font-semibold">
-                  {e.status.toUpperCase()} {e.duration_ms != null && `· ${e.duration_ms}ms`}
-                </span>
-                <span className="text-text-2">{new Date(e.created_at).toLocaleTimeString()}</span>
-              </div>
-              {e.error_message && <div className="text-[11px] text-danger mt-1">{e.error_message}</div>}
-            </div>
+        <ul className="divide-y divide-border">
+          {runs.map((run) => (
+            <li key={run.id}>
+              <button type="button" onClick={() => setSelected(run.id)} className="w-full py-3 flex items-center justify-between gap-3 text-left text-sm">
+                <span>{new Date(run.created_at).toLocaleString()}</span>
+                <StatusPill status={run.status} />
+              </button>
+            </li>
           ))}
-        </div>
+        </ul>
       )}
-      <button onClick={onClose} className="btn-ghost w-full justify-center mt-5">
-        Close
-      </button>
+      <div className="flex gap-2 mt-5">
+        {selected && <button type="button" onClick={() => setSelected(null)} className="btn-ghost">Back</button>}
+        <button type="button" onClick={onClose} className="btn-primary">Close</button>
+      </div>
     </Modal>
   );
 }

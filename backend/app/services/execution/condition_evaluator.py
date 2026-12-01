@@ -60,7 +60,10 @@ def evaluate_condition(expression: str, context: dict) -> bool:
 
     left = _resolve_operand(node.left, context)
     right = _resolve_operand(node.comparators[0], context)
-    return _ALLOWED_OPS[op_type](left, right)
+    try:
+        return _ALLOWED_OPS[op_type](left, right)
+    except TypeError as exc:
+        raise ValueError(f"Can't compare these values in: {expression!r}") from exc
 
 
 def _resolve_operand(node: ast.expr, context: dict):

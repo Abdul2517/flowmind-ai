@@ -1,0 +1,2 @@
+# Old setup scripts. Leave them out of GitHub's language stats.
+*.ps1 linguist-detectable=false

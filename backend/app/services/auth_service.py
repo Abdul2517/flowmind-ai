@@ -90,7 +90,7 @@ class AuthService:
     async def refresh(self, refresh_token: str) -> TokenResponse:
         try:
             payload = decode_token(refresh_token)
-        except Exception as exc:  # jose.JWTError and subclasses
+        except Exception as exc:  # jwt.PyJWTError and subclasses
             raise AuthenticationError("Invalid or expired refresh token.") from exc
 
         if not verify_token_type(payload, TokenType.REFRESH):

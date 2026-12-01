@@ -74,6 +74,19 @@ export interface Execution {
   created_at: string;
 }
 
+export interface ExecutionLog {
+  id: string;
+  node_type: string;
+  status: ExecutionStatus;
+  output_data: Record<string, unknown> | null;
+  error_message: string | null;
+  duration_ms: number | null;
+}
+
+export interface ExecutionDetail extends Execution {
+  logs: ExecutionLog[];
+}
+
 export interface Member {
   id: string;
   email: string;
@@ -84,16 +97,3 @@ export interface Member {
   created_at: string;
 }
 
-export type InquiryStatus = 'new' | 'in_progress' | 'resolved' | 'spam';
-
-export interface Inquiry {
-  id: string;
-  name: string;
-  email: string;
-  company: string | null;
-  subject: string;
-  message: string;
-  status: InquiryStatus;
-  admin_notes: string | null;
-  created_at: string;
-}

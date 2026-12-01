@@ -14,9 +14,7 @@ import uuid
 
 from app.core.config import get_settings
 from app.core.database import get_task_db_context
-from app.repositories.execution import ExecutionLogRepository, WorkflowExecutionRepository
-from app.repositories.workflow import WorkflowRepository
-from app.services.execution.engine import WorkflowExecutionEngine
+from app.services.execution.runner import run_execution
 from app.workers.celery_app import celery_app
 
 
@@ -29,12 +27,5 @@ def execute_workflow_task(self, execution_id: str, trigger_payload: dict | None 
 async def _run(execution_id: str, trigger_payload: dict | None) -> None:
     settings = get_settings()
     async with get_task_db_context() as session:
-        engine = WorkflowExecutionEngine(
-            session=session,
-            workflow_repo=WorkflowRepository(session),
-            execution_repo=WorkflowExecutionRepository(session),
-            log_repo=ExecutionLogRepository(session),
-            settings=settings,
-        )
-        await engine.run(uuid.UUID(execution_id), trigger_payload=trigger_payload)
+        await run_execution(session, uuid.UUID(execution_id), trigger_payload, settings)
 

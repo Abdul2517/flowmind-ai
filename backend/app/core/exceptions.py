@@ -38,6 +38,14 @@ class ValidationError(AppError):
     """Domain-level validation failure not caught by Pydantic. Maps to HTTP 422."""
 
 
+class RateLimitError(AppError):
+    """A usage limit has been reached. Maps to HTTP 429."""
+
+
+class ExternalServiceError(AppError):
+    """A third-party service failed or returned an unusable response. Maps to HTTP 502."""
+
+
 class ConfigurationError(AppError):
     """
     A node requires external configuration (AI provider key, webhook URL,

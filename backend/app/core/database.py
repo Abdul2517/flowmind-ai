@@ -18,18 +18,22 @@ from contextlib import asynccontextmanager
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase
+from sqlalchemy.pool import NullPool
 
 from app.core.config import get_settings
 
 settings = get_settings()
 
-engine = create_async_engine(
-    settings.DATABASE_URI,
-    pool_size=settings.DATABASE_POOL_SIZE,
-    max_overflow=settings.DATABASE_MAX_OVERFLOW,
-    pool_pre_ping=True,  # detects stale connections (e.g. after DB failover) before use
-    echo=settings.DEBUG,
-)
+if settings.DATABASE_USE_NULL_POOL:
+    _pool_options = {"poolclass": NullPool}
+else:
+    _pool_options = {
+        "pool_size": settings.DATABASE_POOL_SIZE,
+        "max_overflow": settings.DATABASE_MAX_OVERFLOW,
+        "pool_pre_ping": True,  # detects stale connections (e.g. after DB failover) before use
+    }
+
+engine = create_async_engine(settings.DATABASE_URI, echo=settings.DEBUG, **_pool_options)
 
 AsyncSessionLocal = async_sessionmaker(
     bind=engine,
@@ -98,8 +102,6 @@ async def get_task_db_context() -> AsyncGenerator[AsyncSession, None]:
     for correctness here â€” the alternative (a shared pool that intermittently breaks
     on the Nth task) is a production incident waiting to happen, not a style choice.
     """
-    from sqlalchemy.pool import NullPool
-
     task_engine = create_async_engine(settings.DATABASE_URI, poolclass=NullPool, echo=settings.DEBUG)
     task_session_maker = async_sessionmaker(bind=task_engine, class_=AsyncSession, expire_on_commit=False)
 

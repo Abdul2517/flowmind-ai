@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import { useState } from 'react';
 import Link from 'next/link';
@@ -30,7 +30,7 @@ export default function LoginPage() {
       <div className="w-full max-w-[380px] glass-card p-9">
         <div className="flex items-center justify-center gap-2 font-bold text-base mb-7">
           <span className="w-5.5 h-5.5 w-[22px] h-[22px] rounded-md bg-brand-gradient" />
-          AI Automation
+          FlowMind AI
         </div>
         <h2 className="text-xl font-bold text-center mb-1.5">Welcome back</h2>
         <p className="text-center text-sm text-text-2 mb-6">Log in to your workspace</p>
@@ -44,10 +44,10 @@ export default function LoginPage() {
           </div>
           <div className="mb-3.5">
             <label className="field-label">Password</label>
-            <input type="password" required className="field-input" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢" />
+            <input type="password" required className="field-input" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" />
           </div>
           <button type="submit" disabled={loading} className="btn-primary w-full justify-center mt-1.5 disabled:opacity-60">
-            {loading ? 'Logging inâ€¦' : 'Log in'}
+            {loading ? 'Logging in…' : 'Log in'}
           </button>
         </form>
         <p className="text-center text-sm text-text-2 mt-4.5">

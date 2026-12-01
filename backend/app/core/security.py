@@ -21,7 +21,7 @@ from datetime import datetime, timedelta, timezone
 from enum import Enum
 from typing import Any
 
-from jose import JWTError, jwt
+import jwt
 from passlib.context import CryptContext
 
 from app.core.config import get_settings
@@ -63,8 +63,13 @@ def create_token(subject: str, token_type: TokenType, extra_claims: dict[str, An
 
 
 def decode_token(token: str) -> dict[str, Any]:
-    """Raises jose.JWTError on invalid signature or expired token — caller maps this to 401."""
-    return jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.JWT_ALGORITHM])
+    """Raises jwt.PyJWTError if a token is invalid, expired or incomplete. Callers return a 401."""
+    return jwt.decode(
+        token,
+        settings.SECRET_KEY,
+        algorithms=[settings.JWT_ALGORITHM],
+        options={"require": ["exp", "sub", "type"]},
+    )
 
 
 def verify_token_type(payload: dict[str, Any], expected: TokenType) -> bool:

@@ -16,6 +16,7 @@ propagates, so the audit trail always shows exactly which node failed and
 why, not just "the workflow failed."
 """
 
+import logging
 import time
 import uuid
 from datetime import datetime, timezone
@@ -23,12 +24,22 @@ from datetime import datetime, timezone
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
-from app.core.exceptions import NotFoundError
+from app.core.exceptions import AppError, NotFoundError
 from app.models.execution import ExecutionLog, ExecutionStatus, WorkflowExecution
 from app.models.workflow_record import WorkflowRecord
 from app.repositories.execution import ExecutionLogRepository, WorkflowExecutionRepository
 from app.repositories.workflow import WorkflowRepository
 from app.services.execution.executors import NODE_EXECUTORS, NodeExecutionContext
+
+logger = logging.getLogger(__name__)
+
+
+def _public_error(exc: Exception) -> str:
+    """Show expected errors to users, but keep internal details in the server logs."""
+    if isinstance(exc, (AppError, ValueError)):
+        return str(exc)
+    logger.error("Unexpected workflow error", exc_info=exc)
+    return "This step failed because of an unexpected error."
 
 
 class WorkflowExecutionEngine:
@@ -51,14 +62,22 @@ class WorkflowExecutionEngine:
         if execution is None:
             raise NotFoundError(f"Execution '{execution_id}' not found.")
 
+        # Celery can deliver a task more than once (task_acks_late). Claiming the run
+        # atomically stops a repeat delivery from sending messages or saving data twice.
+        # If a worker crashes after claiming a run, that run stays RUNNING.
+        if not await self.execution_repo.claim_pending(execution_id):
+            logger.info("Execution %s was already claimed; skipping", execution_id)
+            return execution
+        await self.session.commit()
+        await self.session.refresh(execution)
+
         workflow = await self.workflow_repo.get_by_id_with_nodes(execution.workflow_id, execution.organization_id)
         if workflow is None:
-            raise NotFoundError(f"Workflow '{execution.workflow_id}' not found.")
-
-        execution.status = ExecutionStatus.RUNNING
-        execution.started_at = datetime.now(timezone.utc)
-        await self.execution_repo.update(execution)
-        await self.session.commit()
+            execution.status = ExecutionStatus.FAILED
+            execution.error_message = "This workflow was deleted before the run started."
+            execution.completed_at = datetime.now(timezone.utc)
+            await self.session.commit()
+            return execution
 
         # Trigger payload keys are flattened directly into run_context (not just kept
         # nested under _trigger_payload) so the FIRST real node in the pipeline â€”
@@ -83,7 +102,7 @@ class WorkflowExecutionEngine:
 
         except Exception as exc:
             execution.status = ExecutionStatus.FAILED
-            execution.error_message = str(exc)
+            execution.error_message = _public_error(exc)
 
         execution.completed_at = datetime.now(timezone.utc)
         execution.duration_ms = int((time.monotonic() - run_started) * 1000)
@@ -131,7 +150,7 @@ class WorkflowExecutionEngine:
                     node_type=node.node_type.value,
                     status=ExecutionStatus.FAILED,
                     input_data=ctx.context,
-                    error_message=str(exc),
+                    error_message=_public_error(exc),
                     duration_ms=duration_ms,
                 )
             )

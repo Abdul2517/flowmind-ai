@@ -1,5 +1,8 @@
 ﻿"""
-Seed script â€” inserts the 3 flagship templates as catalog data.
+Seed script â€” inserts the template catalog.
+
+Only templates that work from start to finish are active. The others stay in the
+catalog with is_active=False until their missing steps are built.
 
 Run manually (idempotent â€” safe to re-run, upserts by slug):
     python -m scripts.seed_templates
@@ -20,6 +23,66 @@ from app.models.platform import Template, TemplateCategory
 
 TEMPLATES = [
     {
+        "slug": "lead-qualification",
+        "name": "Lead Qualification",
+        "description": (
+            "Scores a sales enquiry against your ideal customer, explains the score, suggests a next "
+            "step and drafts a reply. Leads that score 70 or more are saved as qualified."
+        ),
+        "category": TemplateCategory.SALES_CRM,
+        "icon": "target",
+        "is_active": True,
+        "default_nodes": [
+            {
+                "node_type": "trigger_manual",
+                "label": "Lead submitted",
+                "order_index": 0,
+                "position_x": 40, "position_y": 70,
+                "config": {},
+            },
+            {
+                "node_type": "ai_prompt",
+                "label": "Qualify lead with AI",
+                "order_index": 1,
+                "position_x": 320, "position_y": 70,
+                "config": {
+                    "input_keys": ["company", "message", "ideal_customer"],
+                    "system_prompt": (
+                        "You help a sales team qualify enquiries. Compare the enquiry in 'message' with the "
+                        "'ideal_customer' description. Use only the information provided, and don't invent "
+                        "details such as budgets, names or company size. If important details are missing, "
+                        "lower the score and ask for them in the next step. If the enquiry clearly isn't a fit, "
+                        "say so in the next step, politely decline in the reply draft, and don't try to sell "
+                        "them something else. Write the reply draft in the same language as 'message', and "
+                        "the other text fields in English. In the reply draft, don't make promises, state "
+                        "prices or use placeholders such as [Your Name]."
+                    ),
+                    "output_fields": {
+                        "score": {"type": "integer", "min": 0, "max": 100, "description": "how well the lead fits"},
+                        "summary": {"type": "string", "description": "what the lead needs, in one sentence"},
+                        "reason": {"type": "string", "description": "why the lead got this score"},
+                        "next_step": {"type": "string", "description": "what the sales team should do next"},
+                        "reply_draft": {"type": "string", "description": "a short, polite reply for a person to review"},
+                    },
+                },
+            },
+            {
+                "node_type": "condition",
+                "label": "Score is 70 or more",
+                "order_index": 2,
+                "position_x": 600, "position_y": 70,
+                "config": {"expression": "score >= 70"},
+            },
+            {
+                "node_type": "database_write",
+                "label": "Save qualified lead",
+                "order_index": 3,
+                "position_x": 880, "position_y": 70,
+                "config": {"table": "qualified_leads"},
+            },
+        ],
+    },
+    {
         "slug": "invoice-processing",
         "name": "Invoice Processing",
         "description": (
@@ -28,6 +91,7 @@ TEMPLATES = [
         ),
         "category": TemplateCategory.DOCUMENT_AI,
         "icon": "file-text",
+        "is_active": False,  # needs a document input and OCR for scanned files
         "default_nodes": [
             {
                 "node_type": "trigger_email",
@@ -72,6 +136,7 @@ TEMPLATES = [
         ),
         "category": TemplateCategory.CUSTOMER_SUPPORT,
         "icon": "message-circle",
+        "is_active": False,  # needs RAG lookup and email sending
         "default_nodes": [
             {
                 "node_type": "trigger_webhook",
@@ -126,6 +191,7 @@ TEMPLATES = [
         ),
         "category": TemplateCategory.HR_RECRUITING,
         "icon": "clipboard-list",
+        "is_active": False,  # needs a resume input and a scoring step
         "default_nodes": [
             {
                 "node_type": "trigger_webhook",

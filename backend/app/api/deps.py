@@ -24,6 +24,7 @@ import uuid
 from fastapi import Depends, Header
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import Settings, get_settings
 from app.core.database import get_db
 from app.core.exceptions import AuthenticationError, AuthorizationError
 from app.core.security import TokenType, decode_token, verify_token_type
@@ -56,6 +57,20 @@ async def get_current_user(
         raise AuthenticationError("Account no longer active.")
 
     return user
+
+
+async def require_platform_admin(
+    current_user: User = Depends(get_current_user),
+    settings: Settings = Depends(get_settings),
+) -> User:
+    """Allow only explicitly listed platform operators.
+
+    This is separate from require_role(ADMIN), which only means "admin of their
+    own organization". If no IDs are configured, nobody gets access.
+    """
+    if str(current_user.id).lower() not in settings.platform_admin_ids:
+        raise AuthorizationError("Platform administrator access is required.")
+    return current_user
 
 
 def require_role(*allowed_roles: UserRole):

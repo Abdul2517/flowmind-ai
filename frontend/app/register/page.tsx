@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import { useState } from 'react';
 import Link from 'next/link';
@@ -33,10 +33,10 @@ export default function RegisterPage() {
       <div className="w-full max-w-[380px] glass-card p-9">
         <div className="flex items-center justify-center gap-2 font-bold text-base mb-7">
           <span className="w-[22px] h-[22px] rounded-md bg-brand-gradient" />
-          AI Automation
+          FlowMind AI
         </div>
         <h2 className="text-xl font-bold text-center mb-1.5">Create your workspace</h2>
-        <p className="text-center text-sm text-text-2 mb-6">Start automating in under 2 minutes</p>
+        <p className="text-center text-sm text-text-2 mb-6">This is a demo. Don&apos;t enter real customer data.</p>
 
         {error && <div className="bg-danger/10 border border-danger/30 text-danger text-xs px-3.5 py-2.5 rounded-lg mb-3.5">{error}</div>}
 
@@ -58,7 +58,7 @@ export default function RegisterPage() {
             <input type="password" required minLength={8} className="field-input" value={form.password} onChange={update('password')} placeholder="At least 8 characters" />
           </div>
           <button type="submit" disabled={loading} className="btn-primary w-full justify-center mt-1.5 disabled:opacity-60">
-            {loading ? 'Creating accountâ€¦' : 'Create account'}
+            {loading ? 'Creating account…' : 'Create account'}
           </button>
         </form>
         <p className="text-center text-sm text-text-2 mt-4.5">

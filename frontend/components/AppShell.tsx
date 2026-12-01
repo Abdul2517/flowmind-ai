@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -6,11 +6,10 @@ import { useEffect } from 'react';
 import { useAuth } from '@/lib/auth-context';
 
 const NAV_ITEMS = [
-  { href: '/dashboard', label: 'Dashboard', icon: 'â–¦' },
-  { href: '/templates', label: 'Templates', icon: 'â–¤' },
-  { href: '/workflows', label: 'Workflows', icon: 'âŒ˜' },
-  { href: '/team', label: 'Team', icon: 'ðŸ‘¥' },
-  { href: '/inquiries', label: 'Inquiries', icon: 'âœ‰' },
+  { href: '/dashboard', label: 'Dashboard', icon: '▦' },
+  { href: '/templates', label: 'Templates', icon: '▤' },
+  { href: '/workflows', label: 'Workflows', icon: '⌘' },
+  { href: '/team', label: 'Team', icon: '👥' },
 ];
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
@@ -18,7 +17,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
 
   // Client-side route guard: redirect unauthenticated visitors to /login.
-  // This is intentionally simple (no middleware/server-side session check) â€”
+  // This is intentionally simple (no middleware/server-side session check) —
   // honest about what it is: a UX convenience, not a security boundary. The
   // real security boundary is the backend's JWT validation on every API call;
   // a determined visitor bypassing this redirect still can't call any
@@ -33,19 +32,19 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   if (loading || !user) {
     return (
       <div className="min-h-screen flex items-center justify-center text-text-2 text-sm">
-        Loadingâ€¦
+        Loading…
       </div>
     );
   }
 
   return (
-    <div className="grid grid-cols-[220px,1fr] min-h-screen">
-      <aside className="bg-[#0B0D14] border-r border-border p-5 flex flex-col">
-        <div className="flex items-center gap-2 font-bold text-base mb-7 px-1.5">
+    <div className="min-h-screen md:grid md:grid-cols-[220px,1fr]">
+      <aside className="bg-[#0B0D14] border-b md:border-b-0 md:border-r border-border p-4 md:p-5 flex flex-col">
+        <div className="flex items-center gap-2 font-bold text-base mb-3 md:mb-7 px-1.5">
           <span className="w-[22px] h-[22px] rounded-md bg-brand-gradient" />
-          AI Automation
+          FlowMind AI
         </div>
-        <nav className="flex flex-col gap-0.5">
+        <nav className="flex md:flex-col gap-0.5 overflow-x-auto">
           {NAV_ITEMS.map((item) => (
             <Link
               key={item.href}
@@ -59,7 +58,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             </Link>
           ))}
         </nav>
-        <div className="mt-auto pt-3.5 border-t border-border">
+        <div className="mt-3 md:mt-auto pt-3.5 border-t border-border">
           <div className="text-sm font-semibold">{user.full_name}</div>
           <div className="text-[11px] text-text-3 capitalize">{user.role}</div>
           <button onClick={logout} className="text-xs text-danger mt-2.5">
@@ -67,7 +66,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           </button>
         </div>
       </aside>
-      <main className="p-8 overflow-y-auto">{children}</main>
+      <main className="p-4 md:p-8 min-w-0 overflow-y-auto">{children}</main>
     </div>
   );
 }

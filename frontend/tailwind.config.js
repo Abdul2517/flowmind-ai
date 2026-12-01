@@ -6,6 +6,9 @@ module.exports = {
   ],
   theme: {
     extend: {
+      // Sizes the components use that aren't in Tailwind's defaults. Without them, those classes do nothing.
+      spacing: { 4.5: '1.125rem' },
+      opacity: { 12: '0.12' },
       colors: {
         void: '#07080D',
         panel: 'rgba(255,255,255,0.045)',

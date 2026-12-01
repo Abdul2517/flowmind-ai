@@ -12,9 +12,8 @@ shape across every endpoint in the app, present and future.
 from fastapi import FastAPI, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from slowapi import Limiter, _rate_limit_exceeded_handler
+from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
-from slowapi.util import get_remote_address
 
 from app.core.config import get_settings
 from app.core.exceptions import (
@@ -23,9 +22,12 @@ from app.core.exceptions import (
     AuthorizationError,
     ConfigurationError,
     ConflictError,
+    ExternalServiceError,
     NotFoundError,
+    RateLimitError,
     ValidationError,
 )
+from app.core.rate_limit import limiter
 
 settings = get_settings()
 
@@ -35,8 +37,6 @@ settings = get_settings()
 # IP throttling â€” so blanket rate limiting there would add overhead without a
 # meaningful security gain. It matters most on the one write endpoint that has
 # no auth at all.
-limiter = Limiter(key_func=get_remote_address)
-
 app = FastAPI(
     title=settings.PROJECT_NAME,
     version="0.1.0",
@@ -60,8 +60,10 @@ _ERROR_STATUS_MAP: dict[type[AppError], int] = {
     AuthorizationError: status.HTTP_403_FORBIDDEN,
     NotFoundError: status.HTTP_404_NOT_FOUND,
     ConflictError: status.HTTP_409_CONFLICT,
-    ValidationError: status.HTTP_422_UNPROCESSABLE_ENTITY,
+    ValidationError: status.HTTP_422_UNPROCESSABLE_CONTENT,
     ConfigurationError: status.HTTP_424_FAILED_DEPENDENCY,
+    RateLimitError: status.HTTP_429_TOO_MANY_REQUESTS,
+    ExternalServiceError: status.HTTP_502_BAD_GATEWAY,
 }
 
 
